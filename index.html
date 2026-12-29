@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Space Leak — Phase 1</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="game-canvas" aria-label="2D Space Leak game canvas"></canvas>
+
+    <!-- HUD (shown during active play) -->
+    <div id="hud" class="hud hidden" aria-live="polite">
+      <div class="hud-left">
+        <div class="hud-chip">
+          <span class="hud-dot ok"></span>
+          <span class="hud-label">DECK A · CORRIDOR 01</span>
+        </div>
+        <div class="hud-meter">
+          <span class="meter-label">O₂</span>
+          <div class="meter-track">
+            <div id="o2-bar" class="meter-fill" style="width: 100%"></div>
+          </div>
+          <span id="o2-text" class="meter-value">100%</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <span class="hud-hint"><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> Move</span>
+        <button id="pause-btn" class="hud-btn" type="button" title="Pause (Esc)">Pause</button>
+      </div>
+    </div>
+
+    <!-- Start Menu Overlay -->
+    <div id="start-menu" class="overlay">
+      <div class="menu-card">
+        <div class="menu-badge">PHASE 1 · PROTOTYPE</div>
+        <h1 class="menu-title">SPACE <span>LEAK</span></h1>
+        <p class="menu-subtitle">
+          Aboard the research vessel <strong>NSV Aether</strong>, hull integrity is fragile.
+          Explore the ship, keep your bearings, and get ready to seal the breaches.
+        </p>
+
+        <button id="start-btn" class="primary-btn" type="button">
+          START MISSION
+        </button>
+
+        <div class="controls-row">
+          <div class="control-item">
+            <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>
+            <span>Move</span>
+          </div>
+          <div class="control-item">
+            <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>
+            <span>Move</span>
+          </div>
+          <div class="control-item">
+            <kbd>ESC</kbd>
+            <span>Pause</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-menu" class="overlay hidden">
+      <div class="menu-card menu-card-compact">
+        <div class="menu-badge">SYSTEM PAUSED</div>
+        <h2 class="menu-title menu-title-sm">PAUSED</h2>
+        <div class="menu-actions">
+          <button id="resume-btn" class="primary-btn" type="button">RESUME</button>
+          <button id="menu-btn" class="secondary-btn" type="button">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
