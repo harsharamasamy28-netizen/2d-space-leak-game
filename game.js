@@ -5,6 +5,10 @@
   const startMenu = document.getElementById("start-menu");
   const pauseMenu = document.getElementById("pause-menu");
   const hud = document.getElementById("hud");
+  const o2Bar = document.getElementById("o2-bar");
+  const o2Text = document.getElementById("o2-text");
+  const hullDot = document.getElementById("hull-dot");
+  const hullStatus = document.getElementById("hull-status");
   const startBtn = document.getElementById("start-btn");
   const resumeBtn = document.getElementById("resume-btn");
   const menuBtn = document.getElementById("menu-btn");
@@ -67,16 +71,34 @@
     vx: 0,
     vy: 0,
     radius: 20,
-    speed: 285,
-    accel: 1800,
-    friction: 11,
+    speed: 310,
+    boostSpeed: 430,
+    accel: 2400,
+    friction: 13,
     angle: 0,
     walkPhase: 0,
     stepTimer: 0,
+    boosting: false,
   };
 
-  // Ambient dust / thruster particles
+  // Ambient dust / thruster / air leak / spark particles
   const particles = [];
+
+  // Phase 3: Hull breach / space leak state
+  const leak = {
+    x: 640,
+    y: FLOOR.y + 4,
+    radius: 34,
+    interactRadius: 92,
+    active: true,
+    progress: 0, // 0..1
+    repairRate: 0.45, // ~2.2 seconds to seal while holding E
+    leakTimer: 0,
+    sparkTimer: 0,
+    sealedFlash: 0,
+  };
+
+  let oxygen = 100;
 
   // Parallax starfield
   const stars = Array.from({ length: 140 }, () => ({
@@ -128,7 +150,30 @@
     player.vy = 0;
     player.angle = 0;
     player.walkPhase = 0;
+    player.boosting = false;
     particles.length = 0;
+
+    // Reset leak & oxygen
+    leak.active = true;
+    leak.progress = 0;
+    leak.leakTimer = 0;
+    leak.sparkTimer = 0;
+    leak.sealedFlash = 0;
+    oxygen = 100;
+    updateHud();
+  }
+
+  function updateHud() {
+    const pct = Math.max(0, Math.min(100, Math.round(oxygen)));
+    o2Bar.style.width = `${pct}%`;
+    o2Text.textContent = `${pct}%`;
+    if (leak.active) {
+      hullDot.className = "hud-dot warn";
+      hullStatus.textContent = "BREACH DETECTED";
+    } else {
+      hullDot.className = "hud-dot ok";
+      hullStatus.textContent = "DECK A · SEALED";
+    }
   }
 
   startBtn.addEventListener("click", () => {
@@ -168,6 +213,15 @@
 
   window.addEventListener("keyup", (e) => {
     keys.delete(e.key.toLowerCase());
+  });
+
+  // Prevent stuck keys if window/tab loses focus
+  window.addEventListener("blur", () => {
+    keys.clear();
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) keys.clear();
   });
 
   // Collision helpers
@@ -220,7 +274,7 @@
 
     if (state !== "PLAYING") return;
 
-    // Gather movement input
+    // Gather movement input (WASD + Arrow Keys)
     let ix = 0;
     let iy = 0;
     if (keys.has("w") || keys.has("arrowup")) iy -= 1;
@@ -229,37 +283,39 @@
     if (keys.has("d") || keys.has("arrowright")) ix += 1;
 
     const moving = ix !== 0 || iy !== 0;
+    player.boosting = moving && keys.has("shift");
+    const maxSpeed = player.boosting ? player.boostSpeed : player.speed;
+
     if (moving) {
       const len = Math.hypot(ix, iy);
       ix /= len;
       iy /= len;
 
-      player.vx += ix * player.accel * dt;
-      player.vy += iy * player.accel * dt;
+      // Smooth acceleration toward target velocity
+      const targetVx = ix * maxSpeed;
+      const targetVy = iy * maxSpeed;
+      const response = 1 - Math.exp(-(player.accel / maxSpeed) * dt);
+      player.vx += (targetVx - player.vx) * response;
+      player.vy += (targetVy - player.vy) * response;
 
-      const speed = Math.hypot(player.vx, player.vy);
-      if (speed > player.speed) {
-        player.vx = (player.vx / speed) * player.speed;
-        player.vy = (player.vy / speed) * player.speed;
-      }
-
+      // Smoothly rotate astronaut toward movement direction
       const targetAngle = Math.atan2(iy, ix);
       let diff = targetAngle - player.angle;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      player.angle += diff * Math.min(1, dt * 14);
+      player.angle += diff * Math.min(1, dt * 16);
 
-      player.walkPhase += dt * 11;
+      player.walkPhase += dt * (player.boosting ? 15 : 11);
       player.stepTimer -= dt;
       if (player.stepTimer <= 0) {
-        player.stepTimer = 0.08;
+        player.stepTimer = player.boosting ? 0.045 : 0.085;
         spawnParticle(
-          player.x - ix * 14 + (Math.random() - 0.5) * 8,
-          player.y - iy * 14 + (Math.random() - 0.5) * 8,
-          -ix * (25 + Math.random() * 20),
-          -iy * (25 + Math.random() * 20),
-          "rgba(130, 220, 255, 0.45)",
-          0.35
+          player.x - ix * 16 + (Math.random() - 0.5) * 8,
+          player.y - iy * 16 + (Math.random() - 0.5) * 8,
+          -ix * (player.boosting ? 75 : 28) + (Math.random() - 0.5) * 18,
+          -iy * (player.boosting ? 75 : 28) + (Math.random() - 0.5) * 18,
+          player.boosting ? "rgba(77, 212, 255, 0.78)" : "rgba(130, 220, 255, 0.4)",
+          player.boosting ? 0.28 : 0.34
         );
       }
     } else {
@@ -281,12 +337,71 @@
     player.x = Math.max(FLOOR.x + pad, Math.min(FLOOR.x + FLOOR.w - pad, player.x));
     player.y = Math.max(FLOOR.y + pad, Math.min(FLOOR.y + FLOOR.h - pad, player.y));
 
-    // Resolve obstacle collisions
-    for (const obs of OBSTACLES) {
-      const res = resolveCircleRect(player.x, player.y, player.radius + 2, obs);
-      player.x = res.x;
-      player.y = res.y;
+    // Resolve obstacle collisions (two passes for smooth corner sliding)
+    for (let pass = 0; pass < 2; pass++) {
+      for (const obs of OBSTACLES) {
+        const res = resolveCircleRect(player.x, player.y, player.radius + 2, obs);
+        player.x = res.x;
+        player.y = res.y;
+      }
     }
+
+    // Update hull breach / air leakage & repair
+    if (leak.active) {
+      // Gentle O2 drain while leaking
+      oxygen = Math.max(0, oxygen - 2.2 * dt);
+
+      // Animated air leakage stream pulling from cabin toward the breach
+      leak.leakTimer -= dt;
+      if (leak.leakTimer <= 0) {
+        leak.leakTimer = 0.032;
+        const spreadX = (Math.random() - 0.5) * 90;
+        const spawnY = leak.y + 42 + Math.random() * 68;
+        const dx = leak.x - (leak.x + spreadX);
+        const dy = leak.y - 18 - spawnY;
+        const len = Math.hypot(dx, dy) || 1;
+        const spd = 160 + Math.random() * 90;
+        spawnParticle(
+          leak.x + spreadX,
+          spawnY,
+          (dx / len) * spd,
+          (dy / len) * spd,
+          "rgba(190, 238, 255, 0.72)",
+          0.42 + Math.random() * 0.2
+        );
+      }
+
+      // Check player proximity & E key repair
+      const distToLeak = Math.hypot(player.x - leak.x, player.y - leak.y);
+      const canRepair = distToLeak <= leak.interactRadius;
+      if (canRepair && keys.has("e")) {
+        leak.progress = Math.min(1, leak.progress + leak.repairRate * dt);
+        leak.sparkTimer -= dt;
+        if (leak.sparkTimer <= 0) {
+          leak.sparkTimer = 0.045;
+          spawnParticle(
+            leak.x + (Math.random() - 0.5) * 20,
+            leak.y + (Math.random() - 0.5) * 14,
+            (Math.random() - 0.5) * 140,
+            40 + Math.random() * 110,
+            Math.random() > 0.4 ? "#ffd166" : "#ff8c42",
+            0.25 + Math.random() * 0.12
+          );
+        }
+        if (leak.progress >= 1) {
+          leak.active = false;
+          leak.sealedFlash = 1.6;
+          oxygen = Math.min(100, oxygen + 8);
+        }
+      } else if (leak.progress > 0 && !canRepair) {
+        // Slowly cool down unfinished repair if player walks away
+        leak.progress = Math.max(0, leak.progress - 0.12 * dt);
+      }
+    } else if (leak.sealedFlash > 0) {
+      leak.sealedFlash = Math.max(0, leak.sealedFlash - dt);
+    }
+
+    updateHud();
   }
 
   // Drawing helpers
@@ -580,6 +695,110 @@
     ctx.restore();
   }
 
+  function drawLeak() {
+    ctx.save();
+    const { x, y } = leak;
+
+    if (leak.active) {
+      // Pulsing danger zone ring on the floor
+      const pulse = 0.55 + 0.45 * Math.sin(elapsed * 5.2);
+      const grad = ctx.createRadialGradient(x, y + 18, 6, x, y + 18, 78);
+      grad.addColorStop(0, `rgba(255, 92, 92, ${0.28 * pulse})`);
+      grad.addColorStop(1, "rgba(255, 92, 92, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y + 18, 78, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Jagged hull breach opening into space
+      ctx.fillStyle = "#040812";
+      ctx.strokeStyle = "#ff6b6b";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(x - 28, y - 20);
+      ctx.lineTo(x + 26, y - 20);
+      ctx.lineTo(x + 32, y - 4);
+      ctx.lineTo(x + 16, y + 14);
+      ctx.lineTo(x - 4, y + 6);
+      ctx.lineTo(x - 22, y + 18);
+      ctx.lineTo(x - 32, y - 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Small stars visible through the breach
+      ctx.fillStyle = "rgba(220, 240, 255, 0.85)";
+      ctx.fillRect(x - 10, y - 12, 2, 2);
+      ctx.fillRect(x + 12, y - 6, 1.8, 1.8);
+
+      // Subtle airflow streak lines
+      ctx.strokeStyle = "rgba(180, 232, 255, 0.38)";
+      ctx.lineWidth = 1.5;
+      for (let i = -1; i <= 1; i++) {
+        const offset = ((elapsed * 120 + i * 26) % 52);
+        const sx = x + i * 24 * (1 - offset / 70);
+        const sy = y + 68 - offset;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx - i * 4, sy - 16);
+        ctx.stroke();
+      }
+
+      // Prompt & repair progress bar when player is nearby
+      const dist = Math.hypot(player.x - x, player.y - y);
+      if (state === "PLAYING" && dist <= leak.interactRadius) {
+        const barW = 110;
+        const barH = 10;
+        const bx = x - barW / 2;
+        const by = y + 36;
+
+        // Label
+        ctx.font = "700 13px ui-monospace, Menlo, Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#eef5ff";
+        ctx.fillText(keys.has("e") ? "REPAIRING..." : "[E] HOLD TO REPAIR", x, by - 10);
+
+        // Progress bar track
+        ctx.fillStyle = "rgba(6, 12, 24, 0.88)";
+        ctx.strokeStyle = "rgba(94, 212, 255, 0.65)";
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(bx, by, barW, barH);
+        ctx.strokeRect(bx, by, barW, barH);
+
+        // Progress bar fill
+        if (leak.progress > 0) {
+          ctx.fillStyle = "#3ee59f";
+          ctx.fillRect(bx + 2, by + 2, (barW - 4) * leak.progress, barH - 4);
+        }
+      }
+    } else {
+      // Welded steel patch over sealed breach
+      ctx.fillStyle = "#3a4f69";
+      ctx.strokeStyle = "#3ee59f";
+      ctx.lineWidth = 2;
+      ctx.fillRect(x - 34, y - 22, 68, 36);
+      ctx.strokeRect(x - 34, y - 22, 68, 36);
+
+      // Corner rivets
+      ctx.fillStyle = "#9ab3d0";
+      ctx.fillRect(x - 28, y - 16, 4, 4);
+      ctx.fillRect(x + 24, y - 16, 4, 4);
+      ctx.fillRect(x - 28, y + 4, 4, 4);
+      ctx.fillRect(x + 24, y + 4, 4, 4);
+
+      if (leak.sealedFlash > 0) {
+        ctx.globalAlpha = Math.min(1, leak.sealedFlash);
+        ctx.font = "700 14px ui-monospace, Menlo, Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#3ee59f";
+        ctx.fillText("BREACH SEALED", x, y + 36);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    ctx.restore();
+  }
+
   function render() {
     const cw = window.innerWidth;
     const ch = window.innerHeight;
@@ -594,6 +813,7 @@
 
     drawSpaceBackground();
     drawSpaceship();
+    drawLeak();
     drawParticles();
     drawPlayer();
 

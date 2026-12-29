@@ -14,8 +14,8 @@
     <div id="hud" class="hud hidden" aria-live="polite">
       <div class="hud-left">
         <div class="hud-chip">
-          <span class="hud-dot ok"></span>
-          <span class="hud-label">DECK A · CORRIDOR 01</span>
+          <span id="hull-dot" class="hud-dot warn"></span>
+          <span id="hull-status" class="hud-label">BREACH DETECTED</span>
         </div>
         <div class="hud-meter">
           <span class="meter-label">O₂</span>
@@ -27,7 +27,7 @@
       </div>
 
       <div class="hud-right">
-        <span class="hud-hint"><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> Move</span>
+        <span class="hud-hint"><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> Move · <kbd>Shift</kbd> Boost</span>
         <button id="pause-btn" class="hud-btn" type="button" title="Pause (Esc)">Pause</button>
       </div>
     </div>
