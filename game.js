@@ -749,14 +749,17 @@
       }
     }
 
-    // Update Level 5 pressure surges (gentle pull toward nearest active breach)
+    // Update Level 5 slow pressure surges with clear warning & gentle extra O2 drain
     const room = getRoom(level);
     if (room.hasSurges) {
-      const cycle = elapsed % 9.0;
-      if (cycle > 5.2 && cycle <= 7.0) {
+      const cycle = elapsed % 11.0;
+      if (cycle > 6.0 && cycle <= 8.5) {
         surgeState = "warn";
-      } else if (cycle > 7.0) {
+      } else if (cycle > 8.5) {
         surgeState = "active";
+        // Gentle extra oxygen leak during the active surge
+        oxygen = Math.max(0, oxygen - 1.2 * dt);
+
         let nearest = null;
         let bestD = Infinity;
         for (const l of leaks) {
@@ -768,8 +771,8 @@
           const dx = nearest.x - player.x;
           const dy = nearest.y - player.y;
           const len = Math.hypot(dx, dy) || 1;
-          player.vx += (dx / len) * 180 * dt;
-          player.vy += (dy / len) * 180 * dt;
+          player.vx += (dx / len) * 165 * dt;
+          player.vy += (dy / len) * 165 * dt;
         }
       } else {
         surgeState = "idle";
@@ -1483,13 +1486,17 @@
     }
 
     if (surgeState === "warn" || surgeState === "active") {
+      const cycle = elapsed % 11.0;
+      const secsLeft = Math.max(1, Math.ceil(8.5 - cycle));
       ctx.save();
       ctx.font = "700 15px ui-monospace, Menlo, Consolas, monospace";
       ctx.textAlign = "center";
       ctx.globalAlpha = 0.7 + 0.3 * Math.sin(elapsed * 12);
       ctx.fillStyle = surgeState === "active" ? "#ff5c5c" : "#ffb84d";
       ctx.fillText(
-        surgeState === "active" ? "⚠ PRESSURE SURGE ACTIVE" : "⚠ PRESSURE SURGE INCOMING",
+        surgeState === "active"
+          ? "⚠ PRESSURE SURGE · RAPID O₂ LOSS"
+          : `⚠ PRESSURE SURGE IN ${secsLeft}s`,
         WORLD_W / 2,
         106
       );
