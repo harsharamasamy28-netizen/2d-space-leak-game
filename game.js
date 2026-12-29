@@ -88,6 +88,8 @@
     walkPhase: 0,
     stepTimer: 0,
     boosting: false,
+    hitFlash: 0,
+    bumpCooldown: 0,
   };
 
   // Ambient dust / thruster / air leak / spark particles
@@ -242,6 +244,8 @@
     player.angle = 0;
     player.walkPhase = 0;
     player.boosting = false;
+    player.hitFlash = 0;
+    player.bumpCooldown = 0;
     particles.length = 0;
     updateHud();
   }
@@ -463,6 +467,9 @@
     }
 
     // Resolve static + moving obstacle collisions (two passes for smooth sliding)
+    if (player.hitFlash > 0) player.hitFlash = Math.max(0, player.hitFlash - dt);
+    if (player.bumpCooldown > 0) player.bumpCooldown = Math.max(0, player.bumpCooldown - dt);
+
     for (let pass = 0; pass < 2; pass++) {
       for (const obs of activeObstacles) {
         const res = resolveCircleRect(player.x, player.y, player.radius + 2, obs);
@@ -470,9 +477,39 @@
         player.y = res.y;
       }
       for (const m of movers) {
+        const prevX = player.x;
+        const prevY = player.y;
         const res = resolveCircleRect(player.x, player.y, player.radius + 2, m);
+        const collided = Math.hypot(res.x - prevX, res.y - prevY) > 0.01;
         player.x = res.x;
         player.y = res.y;
+
+        if (collided && pass === 0 && player.bumpCooldown <= 0) {
+          // Smooth deflection knockback + clear visual feedback
+          const cx = m.x + m.w / 2;
+          const cy = m.y + m.h / 2;
+          const dx = player.x - cx;
+          const dy = player.y - cy;
+          const len = Math.hypot(dx, dy) || 1;
+          player.vx += (dx / len) * 260;
+          player.vy += (dy / len) * 260;
+          player.hitFlash = 0.65;
+          player.bumpCooldown = 0.75;
+          oxygen = Math.max(20, oxygen - 5);
+
+          for (let i = 0; i < 8; i++) {
+            const ang = Math.atan2(dy, dx) + (Math.random() - 0.5) * 1.4;
+            const spd = 80 + Math.random() * 110;
+            spawnParticle(
+              player.x - (dx / len) * 14,
+              player.y - (dy / len) * 14,
+              Math.cos(ang) * spd,
+              Math.sin(ang) * spd,
+              "#ffb84d",
+              0.28 + Math.random() * 0.14
+            );
+          }
+        }
       }
     }
 
@@ -778,9 +815,11 @@
       ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
       ctx.fillRect(m.x + 5, m.y + 6, m.w, m.h);
 
+      // Highlight outline slightly when player is nearby for easy reading
+      const dist = Math.hypot(player.x - (m.x + m.w / 2), player.y - (m.y + m.h / 2));
       ctx.fillStyle = "#3c352d";
-      ctx.strokeStyle = "#ffb84d";
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = dist < 110 ? "#ff6b6b" : "#ffb84d";
+      ctx.lineWidth = dist < 110 ? 3.5 : 2.5;
       ctx.fillRect(m.x, m.y, m.w, m.h);
       ctx.strokeRect(m.x, m.y, m.w, m.h);
 
@@ -852,9 +891,9 @@
     ctx.fill();
     ctx.stroke();
 
-    // Torso / Helmet base
-    ctx.fillStyle = "#eef5ff";
-    ctx.strokeStyle = "#567091";
+    // Torso / Helmet base (flashes amber briefly when bumped by a blocker)
+    ctx.fillStyle = player.hitFlash > 0 && Math.floor(elapsed * 18) % 2 === 0 ? "#ffd166" : "#eef5ff";
+    ctx.strokeStyle = player.hitFlash > 0 ? "#ff6b6b" : "#567091";
     ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.arc(0, 0, 15, 0, Math.PI * 2);
