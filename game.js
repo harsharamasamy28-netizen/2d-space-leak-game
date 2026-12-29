@@ -201,10 +201,10 @@
         { x: 820, y: 370, w: 54, h: 74, axis: "y", min: 205, max: 455, speed: 74, dir: -1 },
       ],
       hazards: [
-        { x: 360, y: 310, r: 42, period: 3.2, offset: 0.0 },
-        { x: 640, y: 215, r: 38, period: 2.8, offset: 1.1 },
-        { x: 720, y: 455, r: 42, period: 3.4, offset: 0.6 },
-        { x: 940, y: 350, r: 38, period: 3.0, offset: 1.8 },
+        { x: 360, y: 310, r: 42, period: 5.0, offset: 0.0 },
+        { x: 640, y: 215, r: 38, period: 4.6, offset: 1.6 },
+        { x: 720, y: 455, r: 42, period: 5.2, offset: 0.8 },
+        { x: 940, y: 350, r: 38, period: 4.8, offset: 2.5 },
       ],
     },
   };
@@ -285,7 +285,7 @@
 
   function createHazardsForLevel(lvl) {
     const room = getRoom(lvl);
-    return (room.hazards || []).map((h) => ({ ...h, live: false, sparkTimer: 0 }));
+    return (room.hazards || []).map((h) => ({ ...h, phase: "safe", live: false, sparkTimer: 0 }));
   }
 
   // Parallax starfield
@@ -651,10 +651,20 @@
       }
     }
 
-    // Update electrical hazards (Level 4)
+    // Update slow electrical hazards with 3-phase cycle: safe -> warning -> live
     for (const h of hazards) {
-      const cycle = (elapsed + h.offset) % h.period;
-      h.live = cycle < h.period * 0.45;
+      const t = ((elapsed + h.offset) % h.period) / h.period;
+      if (t < 0.45) {
+        h.phase = "safe";
+        h.live = false;
+      } else if (t < 0.65) {
+        h.phase = "warn";
+        h.live = false;
+      } else {
+        h.phase = "live";
+        h.live = true;
+      }
+
       if (h.live) {
         h.sparkTimer -= dt;
         if (h.sparkTimer <= 0) {
@@ -1266,9 +1276,24 @@
         ctx.lineTo(h.x + (Math.random() - 0.5) * 10, h.y - 6 + Math.random() * 12);
         ctx.lineTo(h.x + 8, h.y + 2);
         ctx.stroke();
+      } else if (h.phase === "warn") {
+        // Blinking amber warning light before discharge
+        const blink = 0.45 + 0.55 * Math.sin(elapsed * 18);
+        ctx.strokeStyle = `rgba(255, 184, 77, ${0.8 * blink})`;
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, h.r * 0.8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = `rgba(255, 184, 77, ${0.95 * blink})`;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y - h.r * 0.95, 5, 0, Math.PI * 2);
+        ctx.fill();
       } else {
         // Safe cooling ring
-        ctx.strokeStyle = "rgba(255, 224, 102, 0.2)";
+        ctx.strokeStyle = "rgba(62, 229, 159, 0.28)";
         ctx.setLineDash([5, 6]);
         ctx.lineWidth = 1.5;
         ctx.beginPath();
