@@ -174,6 +174,38 @@
         { x: 790, y: 390, w: 54, h: 74, axis: "y", min: 200, max: 460, speed: 78, dir: -1 },
         { x: 560, y: 195, w: 84, h: 46, axis: "x", min: 440, max: 820, speed: 82, dir: 1 },
       ],
+      hazards: [],
+    },
+    4: {
+      name: "DECK D · POWER GRID",
+      floorColor: "#141a21",
+      laneColor: "rgba(255, 224, 77, 0.08)",
+      dashColor: "rgba(255, 224, 77, 0.28)",
+      wallColor: "#222933",
+      wallStroke: "#6d7d5e",
+      pipeAccent: "rgba(255, 224, 77, 0.55)",
+      decal: "NSV AETHER  ·  POWER GRID D",
+      obstacles: [
+        { id: "console", x: 592, y: 300, w: 96, h: 120, label: "GRID" },
+        { id: "crate-1", x: 250, y: 455, w: 72, h: 48, label: "FUSE" },
+        { id: "crate-2", x: 960, y: 210, w: 72, h: 48, label: "COIL" },
+      ],
+      leaks: [
+        { x: 360, y: FLOOR.y + 4, side: "top", size: "small" },
+        { x: 720, y: FLOOR.y + 4, side: "top", size: "large" },
+        { x: 920, y: FLOOR.y + FLOOR.h - 4, side: "bottom", size: "medium" },
+        { x: 480, y: FLOOR.y + FLOOR.h - 4, side: "bottom", size: "small" },
+      ],
+      movers: [
+        { x: 440, y: 220, w: 54, h: 74, axis: "y", min: 205, max: 455, speed: 74, dir: 1 },
+        { x: 820, y: 370, w: 54, h: 74, axis: "y", min: 205, max: 455, speed: 74, dir: -1 },
+      ],
+      hazards: [
+        { x: 360, y: 310, r: 42, period: 3.2, offset: 0.0 },
+        { x: 640, y: 215, r: 38, period: 2.8, offset: 1.1 },
+        { x: 720, y: 455, r: 42, period: 3.4, offset: 0.6 },
+        { x: 940, y: 350, r: 38, period: 3.0, offset: 1.8 },
+      ],
     },
   };
 
@@ -184,11 +216,13 @@
   let leaks = [];
   let activeObstacles = [];
   let movers = [];
+  let hazards = [];
 
   function getRoom(lvl) {
     if (lvl <= 1) return LEVEL_ROOMS[1];
     if (lvl === 2) return LEVEL_ROOMS[2];
-    return LEVEL_ROOMS[3];
+    if (lvl === 3) return LEVEL_ROOMS[3];
+    return LEVEL_ROOMS[4];
   }
 
   const BREACH_TYPES = {
@@ -249,6 +283,11 @@
     return room.movers.map((m) => ({ ...m }));
   }
 
+  function createHazardsForLevel(lvl) {
+    const room = getRoom(lvl);
+    return (room.hazards || []).map((h) => ({ ...h, live: false, sparkTimer: 0 }));
+  }
+
   // Parallax starfield
   const stars = Array.from({ length: 140 }, () => ({
     x: Math.random() * WORLD_W,
@@ -306,6 +345,7 @@
     const room = getRoom(level);
     activeObstacles = room.obstacles;
     movers = createMoversForLevel(level);
+    hazards = createHazardsForLevel(level);
     leaks = createLeaksForLevel(level);
 
     player.x = level % 2 === 0 ? 260 : WORLD_W / 2;
@@ -345,7 +385,7 @@
   }
 
   function showLevelComplete() {
-    if (level >= 3) {
+    if (level >= 4) {
       completeTitle.textContent = "MISSION COMPLETE";
       continueBtn.textContent = "PLAY AGAIN";
     } else {
@@ -383,7 +423,7 @@
   }
 
   continueBtn.addEventListener("click", () => {
-    if (level >= 3) {
+    if (level >= 4) {
       startLevel(1, false);
     } else {
       startLevel(level + 1, true);
@@ -607,6 +647,39 @@
               0.28 + Math.random() * 0.14
             );
           }
+        }
+      }
+    }
+
+    // Update electrical hazards (Level 4)
+    for (const h of hazards) {
+      const cycle = (elapsed + h.offset) % h.period;
+      h.live = cycle < h.period * 0.45;
+      if (h.live) {
+        h.sparkTimer -= dt;
+        if (h.sparkTimer <= 0) {
+          h.sparkTimer = 0.09;
+          const a = Math.random() * Math.PI * 2;
+          const spd = 40 + Math.random() * 80;
+          spawnParticle(
+            h.x + (Math.random() - 0.5) * 18,
+            h.y + (Math.random() - 0.5) * 18,
+            Math.cos(a) * spd,
+            Math.sin(a) * spd,
+            Math.random() > 0.35 ? "#ffe066" : "#7ee6ff",
+            0.2 + Math.random() * 0.14
+          );
+        }
+        const dist = Math.hypot(player.x - h.x, player.y - h.y);
+        if (dist < h.r + player.radius * 0.7 && player.bumpCooldown <= 0) {
+          const dx = player.x - h.x;
+          const dy = player.y - h.y;
+          const len = Math.hypot(dx, dy) || 1;
+          player.vx += (dx / len) * 290;
+          player.vy += (dy / len) * 290;
+          player.hitFlash = 0.75;
+          player.bumpCooldown = 0.85;
+          oxygen = Math.max(0, oxygen - 6);
         }
       }
     }
@@ -1146,6 +1219,67 @@
     }
   }
 
+  function drawHazards() {
+    for (const h of hazards) {
+      ctx.save();
+      // Damaged cable segments crossing the floor
+      ctx.strokeStyle = "#3b3f47";
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(h.x - 36, h.y - 22);
+      ctx.quadraticCurveTo(h.x - 8, h.y + 8, h.x - 6, h.y);
+      ctx.moveTo(h.x + 36, h.y + 20);
+      ctx.quadraticCurveTo(h.x + 12, h.y - 8, h.x + 8, h.y + 2);
+      ctx.stroke();
+
+      // Exposed copper tips
+      ctx.fillStyle = "#e08b4f";
+      ctx.beginPath();
+      ctx.arc(h.x - 6, h.y, 4, 0, Math.PI * 2);
+      ctx.arc(h.x + 8, h.y + 2, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (h.live) {
+        const pulse = 0.65 + 0.35 * Math.sin(elapsed * 22);
+        const grad = ctx.createRadialGradient(h.x, h.y, 4, h.x, h.y, h.r);
+        grad.addColorStop(0, `rgba(255, 230, 102, ${0.42 * pulse})`);
+        grad.addColorStop(0.55, `rgba(77, 212, 255, ${0.2 * pulse})`);
+        grad.addColorStop(1, "rgba(77, 212, 255, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Electric arc ring
+        ctx.strokeStyle = `rgba(255, 224, 102, ${0.8 * pulse})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, h.r * 0.78, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Jagged bolt between cable tips
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(h.x - 6, h.y);
+        ctx.lineTo(h.x + (Math.random() - 0.5) * 10, h.y - 6 + Math.random() * 12);
+        ctx.lineTo(h.x + 8, h.y + 2);
+        ctx.stroke();
+      } else {
+        // Safe cooling ring
+        ctx.strokeStyle = "rgba(255, 224, 102, 0.2)";
+        ctx.setLineDash([5, 6]);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, h.r * 0.75, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    }
+  }
+
   function drawBreachIndicator() {
     if (state !== "PLAYING") return;
     let nearest = null;
@@ -1219,6 +1353,7 @@
 
     drawSpaceBackground();
     drawSpaceship();
+    drawHazards();
     drawLeaks();
     drawParticles();
     drawPlayer();
