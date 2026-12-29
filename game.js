@@ -1488,6 +1488,38 @@
     if (surgeState === "warn" || surgeState === "active") {
       const cycle = elapsed % 11.0;
       const secsLeft = Math.max(1, Math.ceil(8.5 - cycle));
+      const pulse = 0.5 + 0.5 * Math.sin(elapsed * 12);
+
+      // Subtle screen border glow during warning and active pressure surge
+      const surgeVig = ctx.createRadialGradient(
+        WORLD_W / 2, WORLD_H / 2, WORLD_H * 0.3,
+        WORLD_W / 2, WORLD_H / 2, WORLD_W * 0.64
+      );
+      surgeVig.addColorStop(0, "rgba(0, 0, 0, 0)");
+      if (surgeState === "active") {
+        surgeVig.addColorStop(1, `rgba(255, 70, 85, ${0.14 + 0.14 * pulse})`);
+      } else {
+        surgeVig.addColorStop(1, `rgba(255, 184, 77, ${0.08 + 0.08 * pulse})`);
+      }
+      ctx.fillStyle = surgeVig;
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+      // Fast cabin airflow streaks during active pressure surge
+      if (surgeState === "active") {
+        ctx.save();
+        ctx.strokeStyle = "rgba(180, 232, 255, 0.28)";
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < 6; i++) {
+          const sy = FLOOR.y + 40 + ((i * 68 + elapsed * 45) % (FLOOR.h - 80));
+          const sx = FLOOR.x + ((elapsed * 420 + i * 190) % FLOOR.w);
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx - 28, sy);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       ctx.save();
       ctx.font = "700 15px ui-monospace, Menlo, Consolas, monospace";
       ctx.textAlign = "center";
