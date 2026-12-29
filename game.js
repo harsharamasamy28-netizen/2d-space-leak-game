@@ -93,30 +93,71 @@
   // Ambient dust / thruster / air leak / spark particles
   const particles = [];
 
-  // Phase 4: Multi-leak level state (no time pressure)
-  const LEVEL_LEAKS = [
-    [
-      { x: 640, y: FLOOR.y + 4, side: "top" },
-      { x: 430, y: FLOOR.y + FLOOR.h - 4, side: "bottom" },
-      { x: 920, y: FLOOR.y + 4, side: "top" },
-    ],
-    [
-      { x: 340, y: FLOOR.y + 4, side: "top" },
-      { x: 760, y: FLOOR.y + FLOOR.h - 4, side: "bottom" },
-      { x: 980, y: FLOOR.y + 4, side: "top" },
-      { x: 520, y: FLOOR.y + FLOOR.h - 4, side: "bottom" },
-    ],
-  ];
+  // Phase 4 & 5: Level room environments, leaks, static props & moving blockers
+  const LEVEL_ROOMS = {
+    1: {
+      name: "DECK A · BRIDGE",
+      floorColor: "#141d2b",
+      laneColor: "rgba(45, 68, 98, 0.28)",
+      dashColor: "rgba(77, 212, 255, 0.18)",
+      wallColor: "#202b3d",
+      wallStroke: "#485d7a",
+      pipeAccent: "rgba(77, 212, 255, 0.4)",
+      decal: "NSV AETHER  ·  DECK A",
+      obstacles: OBSTACLES,
+      leaks: [
+        { x: 640, y: FLOOR.y + 4, side: "top" },
+        { x: 430, y: FLOOR.y + FLOOR.h - 4, side: "bottom" },
+        { x: 920, y: FLOOR.y + 4, side: "top" },
+      ],
+      movers: [],
+    },
+    2: {
+      name: "DECK B · CARGO BAY",
+      floorColor: "#1c1f24",
+      laneColor: "rgba(180, 128, 48, 0.12)",
+      dashColor: "rgba(255, 184, 77, 0.28)",
+      wallColor: "#2b2f38",
+      wallStroke: "#6b6559",
+      pipeAccent: "rgba(255, 184, 77, 0.5)",
+      decal: "NSV AETHER  ·  CARGO BAY B",
+      obstacles: [
+        { id: "crate-1", x: 250, y: 200, w: 80, h: 60, label: "FUEL" },
+        { id: "crate-2", x: 950, y: 460, w: 80, h: 60, label: "CELL" },
+        { id: "console", x: 592, y: 318, w: 96, h: 84, label: "CTRL" },
+      ],
+      leaks: [
+        { x: 340, y: FLOOR.y + 4, side: "top" },
+        { x: 760, y: FLOOR.y + FLOOR.h - 4, side: "bottom" },
+        { x: 980, y: FLOOR.y + 4, side: "top" },
+        { x: 520, y: FLOOR.y + FLOOR.h - 4, side: "bottom" },
+      ],
+      movers: [
+        // Vertical patrolling cargo blocker (left lane)
+        { x: 420, y: 220, w: 54, h: 74, axis: "y", min: 195, max: 465, speed: 62, dir: 1 },
+        // Horizontal patrolling cargo blocker (upper lane)
+        { x: 660, y: 205, w: 84, h: 48, axis: "x", min: 520, max: 880, speed: 70, dir: 1 },
+        // Vertical patrolling cargo blocker (right lane)
+        { x: 830, y: 390, w: 54, h: 74, axis: "y", min: 210, max: 470, speed: 58, dir: -1 },
+      ],
+    },
+  };
 
   let level = 1;
   let score = 0;
   let repairsDone = 0;
   let oxygen = 100;
   let leaks = [];
+  let activeObstacles = [];
+  let movers = [];
+
+  function getRoom(lvl) {
+    return lvl % 2 === 0 ? LEVEL_ROOMS[2] : LEVEL_ROOMS[1];
+  }
 
   function createLeaksForLevel(lvl) {
-    const preset = LEVEL_LEAKS[(lvl - 1) % LEVEL_LEAKS.length];
-    return preset.map((cfg) => ({
+    const room = getRoom(lvl);
+    return room.leaks.map((cfg) => ({
       x: cfg.x,
       y: cfg.y,
       side: cfg.side,
@@ -129,6 +170,11 @@
       sparkTimer: 0,
       sealedFlash: 0,
     }));
+  }
+
+  function createMoversForLevel(lvl) {
+    const room = getRoom(lvl);
+    return room.movers.map((m) => ({ ...m }));
   }
 
   // Parallax starfield
@@ -184,9 +230,12 @@
       oxygen = Math.min(100, oxygen + 15);
     }
     repairsDone = 0;
+    const room = getRoom(level);
+    activeObstacles = room.obstacles;
+    movers = createMoversForLevel(level);
     leaks = createLeaksForLevel(level);
 
-    player.x = WORLD_W / 2;
+    player.x = level % 2 === 0 ? 260 : WORLD_W / 2;
     player.y = WORLD_H / 2;
     player.vx = 0;
     player.vy = 0;
@@ -248,7 +297,9 @@
     setState("PLAYING");
   });
 
-  // Initialize preview leaks for the start menu background
+  // Initialize preview room & leaks for the start menu background
+  activeObstacles = getRoom(1).obstacles;
+  movers = createMoversForLevel(1);
   leaks = createLeaksForLevel(1);
 
   window.addEventListener("keydown", (e) => {
@@ -398,10 +449,28 @@
     player.x = Math.max(FLOOR.x + pad, Math.min(FLOOR.x + FLOOR.w - pad, player.x));
     player.y = Math.max(FLOOR.y + pad, Math.min(FLOOR.y + FLOOR.h - pad, player.y));
 
-    // Resolve obstacle collisions (two passes for smooth corner sliding)
+    // Update slow-moving blockers
+    for (const m of movers) {
+      if (m.axis === "x") {
+        m.x += m.speed * m.dir * dt;
+        if (m.x <= m.min) { m.x = m.min; m.dir = 1; }
+        if (m.x >= m.max) { m.x = m.max; m.dir = -1; }
+      } else {
+        m.y += m.speed * m.dir * dt;
+        if (m.y <= m.min) { m.y = m.min; m.dir = 1; }
+        if (m.y >= m.max) { m.y = m.max; m.dir = -1; }
+      }
+    }
+
+    // Resolve static + moving obstacle collisions (two passes for smooth sliding)
     for (let pass = 0; pass < 2; pass++) {
-      for (const obs of OBSTACLES) {
+      for (const obs of activeObstacles) {
         const res = resolveCircleRect(player.x, player.y, player.radius + 2, obs);
+        player.x = res.x;
+        player.y = res.y;
+      }
+      for (const m of movers) {
+        const res = resolveCircleRect(player.x, player.y, player.radius + 2, m);
         player.x = res.x;
         player.y = res.y;
       }
@@ -524,6 +593,7 @@
   }
 
   function drawSpaceship() {
+    const room = getRoom(level);
     // Outer shadow / hull rim
     ctx.save();
     drawRoundedHullPath(SHIP.x - 10, SHIP.y - 10, SHIP.w + 20, SHIP.h + 20, SHIP.corner + 8);
@@ -535,14 +605,14 @@
 
     // Main outer hull wall
     drawRoundedHullPath(SHIP.x, SHIP.y, SHIP.w, SHIP.h, SHIP.corner);
-    ctx.fillStyle = "#202b3d";
+    ctx.fillStyle = room.wallColor;
     ctx.fill();
     ctx.lineWidth = 4;
-    ctx.strokeStyle = "#485d7a";
+    ctx.strokeStyle = room.wallStroke;
     ctx.stroke();
 
     // Floor interior
-    ctx.fillStyle = "#141d2b";
+    ctx.fillStyle = room.floorColor;
     ctx.fillRect(FLOOR.x, FLOOR.y, FLOOR.w, FLOOR.h);
 
     // Metallic floor tile grid
@@ -563,9 +633,9 @@
     }
 
     // Center walkway lane
-    ctx.fillStyle = "rgba(45, 68, 98, 0.28)";
+    ctx.fillStyle = room.laneColor;
     ctx.fillRect(FLOOR.x + 120, WORLD_H / 2 - 46, FLOOR.w - 240, 92);
-    ctx.strokeStyle = "rgba(77, 212, 255, 0.18)";
+    ctx.strokeStyle = room.dashColor;
     ctx.setLineDash([12, 10]);
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -575,16 +645,16 @@
     ctx.setLineDash([]);
 
     // Floor decal
-    ctx.fillStyle = "rgba(130, 170, 215, 0.16)";
+    ctx.fillStyle = "rgba(180, 200, 225, 0.16)";
     ctx.font = "700 18px ui-monospace, Menlo, Consolas, monospace";
     ctx.textAlign = "center";
-    ctx.fillText("NSV AETHER  ·  DECK A", WORLD_W / 2, WORLD_H / 2 + 125);
+    ctx.fillText(room.decal, WORLD_W / 2, WORLD_H / 2 + 125);
 
     // Oxygen pipes along top & bottom interior walls
     ctx.fillStyle = "#2c465c";
     ctx.fillRect(FLOOR.x + 20, FLOOR.y + 4, FLOOR.w - 40, 8);
     ctx.fillRect(FLOOR.x + 20, FLOOR.y + FLOOR.h - 12, FLOOR.w - 40, 8);
-    ctx.fillStyle = "rgba(77, 212, 255, 0.4)";
+    ctx.fillStyle = room.pipeAccent;
     ctx.fillRect(FLOOR.x + 20, FLOOR.y + 6, FLOOR.w - 40, 2);
     ctx.fillRect(FLOOR.x + 20, FLOOR.y + FLOOR.h - 10, FLOOR.w - 40, 2);
 
@@ -592,7 +662,7 @@
     for (const w of WINDOWS) {
       ctx.fillStyle = "#060b14";
       ctx.fillRect(w.x, w.y, w.w, w.h);
-      ctx.strokeStyle = "#4dd4ff";
+      ctx.strokeStyle = level % 2 === 0 ? "#ffb84d" : "#4dd4ff";
       ctx.lineWidth = 1.5;
       ctx.strokeRect(w.x, w.y, w.w, w.h);
 
@@ -608,8 +678,25 @@
     ctx.fillStyle = "#ffb84d";
     ctx.fillRect(SHIP.x + SHIP.w - SHIP.wall, airlockY - 4, 6, 124);
 
+    // Draw rails & slow-moving blockers (Level 2+)
+    for (const m of movers) {
+      ctx.strokeStyle = "rgba(255, 184, 77, 0.22)";
+      ctx.lineWidth = 4;
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      if (m.axis === "x") {
+        ctx.moveTo(m.min + m.w / 2, m.y + m.h / 2);
+        ctx.lineTo(m.max + m.w / 2, m.y + m.h / 2);
+      } else {
+        ctx.moveTo(m.x + m.w / 2, m.min + m.h / 2);
+        ctx.lineTo(m.x + m.w / 2, m.max + m.h / 2);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
     // Draw interior props / obstacles
-    for (const obs of OBSTACLES) {
+    for (const obs of activeObstacles) {
       // Soft drop shadow
       ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
       ctx.fillRect(obs.x + 5, obs.y + 6, obs.w, obs.h);
@@ -686,8 +773,32 @@
       }
     }
 
+    // Draw slow-moving cargo blockers
+    for (const m of movers) {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
+      ctx.fillRect(m.x + 5, m.y + 6, m.w, m.h);
+
+      ctx.fillStyle = "#3c352d";
+      ctx.strokeStyle = "#ffb84d";
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(m.x, m.y, m.w, m.h);
+      ctx.strokeRect(m.x, m.y, m.w, m.h);
+
+      // Caution stripe bar
+      ctx.fillStyle = "#ffb84d";
+      ctx.fillRect(m.x + 6, m.y + 6, m.w - 12, 6);
+      ctx.fillRect(m.x + 6, m.y + m.h - 12, m.w - 12, 6);
+
+      // Center indicator dot
+      const pulse = 0.55 + 0.45 * Math.sin(elapsed * 4.5);
+      ctx.fillStyle = `rgba(255, 184, 77, ${pulse})`;
+      ctx.beginPath();
+      ctx.arc(m.x + m.w / 2, m.y + m.h / 2, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     // Subtle interior wall inner border
-    ctx.strokeStyle = "rgba(77, 212, 255, 0.16)";
+    ctx.strokeStyle = level % 2 === 0 ? "rgba(255, 184, 77, 0.18)" : "rgba(77, 212, 255, 0.16)";
     ctx.lineWidth = 2;
     ctx.strokeRect(FLOOR.x, FLOOR.y, FLOOR.w, FLOOR.h);
     ctx.restore();
