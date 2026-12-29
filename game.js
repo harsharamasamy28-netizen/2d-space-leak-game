@@ -419,7 +419,8 @@
 
     if (activeCount > 0) {
       hullDot.className = "hud-dot warn";
-      hullStatus.textContent = `LEVEL ${level} · ${activeCount} LEAK${activeCount > 1 ? "S" : ""}`;
+      const suffix = level >= 5 && surgeState === "active" ? " · SURGE!" : "";
+      hullStatus.textContent = `LEVEL ${level} · ${activeCount} LEAK${activeCount > 1 ? "S" : ""}${suffix}`;
     } else {
       hullDot.className = "hud-dot ok";
       hullStatus.textContent = `LEVEL ${level} · SEALED`;
@@ -427,6 +428,16 @@
   }
 
   function showLevelComplete() {
+    // Update & persist unlocked level and best score
+    if (level < 5) {
+      savedProgress.unlockedLevel = Math.max(savedProgress.unlockedLevel, level + 1);
+    }
+    if (score > savedProgress.bestScore) {
+      savedProgress.bestScore = score;
+    }
+    saveProgress();
+    refreshLevelSelect();
+
     if (level >= 5) {
       completeTitle.textContent = "MISSION COMPLETE";
       continueBtn.textContent = "PLAY AGAIN";
@@ -481,10 +492,54 @@
     setState("MENU");
   });
 
+  const bestScoreBadge = document.getElementById("best-score-badge");
+  const levelButtons = Array.from(document.querySelectorAll(".level-btn"));
+
+  // Saved progress (localStorage)
+  const SAVE_KEY = "spaceLeakProgress";
+  let savedProgress = { unlockedLevel: 1, bestScore: 0 };
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      savedProgress.unlockedLevel = Math.max(1, Math.min(5, Number(parsed.unlockedLevel) || 1));
+      savedProgress.bestScore = Math.max(0, Number(parsed.bestScore) || 0);
+    }
+  } catch {
+    // Ignore storage errors (e.g. private browsing)
+  }
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(savedProgress));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function refreshLevelSelect() {
+    if (bestScoreBadge) bestScoreBadge.textContent = `BEST: ${savedProgress.bestScore}`;
+    for (const btn of levelButtons) {
+      const lvl = Number(btn.dataset.level);
+      btn.disabled = lvl > savedProgress.unlockedLevel;
+    }
+  }
+
+  for (const btn of levelButtons) {
+    btn.addEventListener("click", () => {
+      const lvl = Number(btn.dataset.level);
+      if (lvl <= savedProgress.unlockedLevel) {
+        startLevel(lvl, false);
+        setState("PLAYING");
+      }
+    });
+  }
+
   // Initialize preview room & leaks for the start menu background
   activeObstacles = getRoom(1).obstacles;
   movers = createMoversForLevel(1);
   leaks = createLeaksForLevel(1);
+  refreshLevelSelect();
 
   window.addEventListener("keydown", (e) => {
     const key = e.key.toLowerCase();
