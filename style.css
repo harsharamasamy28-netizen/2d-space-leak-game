@@ -215,6 +215,61 @@ body {
   color: var(--accent);
 }
 
+.level-select-wrap {
+  margin-top: 1.35rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.level-select-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+}
+
+.best-badge {
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.level-select {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.5rem;
+}
+
+.level-btn {
+  padding: 0.55rem 0;
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-main);
+  background: rgba(77, 212, 255, 0.12);
+  border: 1px solid rgba(77, 212, 255, 0.4);
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.level-btn:hover:not(:disabled) {
+  background: rgba(77, 212, 255, 0.25);
+  border-color: var(--accent);
+  box-shadow: 0 0 12px rgba(77, 212, 255, 0.35);
+  transform: translateY(-1px);
+}
+
+.level-btn:disabled {
+  color: rgba(147, 167, 194, 0.45);
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.1);
+  cursor: not-allowed;
+}
+
 .controls-row {
   margin-top: 1.75rem;
   padding-top: 1.25rem;
