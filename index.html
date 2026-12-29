@@ -15,7 +15,7 @@
       <div class="hud-left">
         <div class="hud-chip">
           <span id="hull-dot" class="hud-dot warn"></span>
-          <span id="hull-status" class="hud-label">BREACH DETECTED</span>
+          <span id="hull-status" class="hud-label">LEVEL 1 · BREACH</span>
         </div>
         <div class="hud-meter">
           <span class="meter-label">O₂</span>
@@ -24,10 +24,18 @@
           </div>
           <span id="o2-text" class="meter-value">100%</span>
         </div>
+        <div class="hud-chip">
+          <span class="meter-label">SCORE</span>
+          <span id="score-text" class="meter-value">0</span>
+        </div>
+        <div class="hud-chip">
+          <span class="meter-label">REPAIRS</span>
+          <span id="repairs-text" class="meter-value">0/3</span>
+        </div>
       </div>
 
       <div class="hud-right">
-        <span class="hud-hint"><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> Move · <kbd>Shift</kbd> Boost</span>
+        <span class="hud-hint"><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> Move · <kbd>Shift</kbd> Boost · <kbd>E</kbd> Repair</span>
         <button id="pause-btn" class="hud-btn" type="button" title="Pause (Esc)">Pause</button>
       </div>
     </div>
@@ -71,6 +79,35 @@
         <div class="menu-actions">
           <button id="resume-btn" class="primary-btn" type="button">RESUME</button>
           <button id="menu-btn" class="secondary-btn" type="button">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Complete Overlay -->
+    <div id="complete-menu" class="overlay hidden">
+      <div class="menu-card menu-card-compact">
+        <div class="menu-badge">MISSION UPDATE</div>
+        <h2 id="complete-title" class="menu-title menu-title-sm">LEVEL 1 COMPLETE</h2>
+        <p class="menu-subtitle menu-subtitle-tight">
+          All hull breaches sealed! The crew is safe.
+        </p>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="stat-label">OXYGEN</span>
+            <span id="complete-o2" class="stat-value">100%</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">SCORE</span>
+            <span id="complete-score" class="stat-value">300</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">REPAIRS</span>
+            <span id="complete-repairs" class="stat-value">3/3</span>
+          </div>
+        </div>
+        <div class="menu-actions">
+          <button id="continue-btn" class="primary-btn" type="button">CONTINUE</button>
+          <button id="restart-btn" class="secondary-btn" type="button">RESTART</button>
         </div>
       </div>
     </div>
