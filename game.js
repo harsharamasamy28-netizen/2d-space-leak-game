@@ -101,6 +101,13 @@
   // Ambient dust / thruster / air leak / spark particles
   const particles = [];
 
+  // Floating feedback popups (e.g., "-6% O2", "+125")
+  const popups = [];
+
+  function spawnPopup(x, y, text, color) {
+    popups.push({ x, y, text, color, life: 0.9, maxLife: 0.9 });
+  }
+
   // Phase 4 & 5: Level room environments, leaks, static props & moving blockers
   const LEVEL_ROOMS = {
     1: {
@@ -358,6 +365,7 @@
     player.hitFlash = 0;
     player.bumpCooldown = 0;
     particles.length = 0;
+    popups.length = 0;
     updateHud();
   }
 
@@ -514,6 +522,17 @@
       }
     }
 
+    // Update floating popups
+    for (let i = popups.length - 1; i >= 0; i--) {
+      const f = popups[i];
+      f.life -= dt;
+      if (f.life <= 0) {
+        popups.splice(i, 1);
+        continue;
+      }
+      f.y -= 34 * dt;
+    }
+
     // Update particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -633,7 +652,8 @@
           player.vy += (dy / len) * 260;
           player.hitFlash = 0.65;
           player.bumpCooldown = 0.75;
-          oxygen = Math.max(20, oxygen - 5);
+          oxygen = Math.max(0, oxygen - 5);
+          spawnPopup(player.x, player.y - 28, "-5% O₂", "#ffb84d");
 
           for (let i = 0; i < 8; i++) {
             const ang = Math.atan2(dy, dx) + (Math.random() - 0.5) * 1.4;
@@ -688,8 +708,9 @@
           player.vx += (dx / len) * 290;
           player.vy += (dy / len) * 290;
           player.hitFlash = 0.75;
-          player.bumpCooldown = 0.85;
+          player.bumpCooldown = 0.9;
           oxygen = Math.max(0, oxygen - 6);
+          spawnPopup(player.x, player.y - 28, "SHOCK! -6% O₂", "#ffe066");
         }
       }
     }
@@ -744,6 +765,7 @@
             repairsDone += 1;
             score += leak.spec.score;
             oxygen = Math.min(100, oxygen + 8);
+            spawnPopup(leak.x, leak.y + (leak.side === "top" ? 28 : -28), `+${leak.spec.score}  +8% O₂`, "#3ee59f");
           }
         } else if (leak.progress > 0 && !canRepair) {
           leak.progress = Math.max(0, leak.progress - 0.12 * dt);
@@ -1364,6 +1386,19 @@
     ctx.restore();
   }
 
+  function drawPopups() {
+    ctx.save();
+    ctx.font = "700 13px ui-monospace, Menlo, Consolas, monospace";
+    ctx.textAlign = "center";
+    for (const f of popups) {
+      ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
   function render() {
     const cw = window.innerWidth;
     const ch = window.innerHeight;
@@ -1382,6 +1417,7 @@
     drawLeaks();
     drawParticles();
     drawPlayer();
+    drawPopups();
     drawBreachIndicator();
     drawOxygenWarning();
 
