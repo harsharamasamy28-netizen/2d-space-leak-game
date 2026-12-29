@@ -345,11 +345,16 @@
   }
 
   function showLevelComplete() {
-    completeTitle.textContent = `LEVEL ${level} COMPLETE`;
+    if (level >= 3) {
+      completeTitle.textContent = "MISSION COMPLETE";
+      continueBtn.textContent = "PLAY AGAIN";
+    } else {
+      completeTitle.textContent = `LEVEL ${level} COMPLETE`;
+      continueBtn.textContent = `CONTINUE TO LEVEL ${level + 1}`;
+    }
     completeO2.textContent = `${Math.round(oxygen)}%`;
     completeScore.textContent = `${score}`;
     completeRepairs.textContent = `${repairsDone}/${leaks.length}`;
-    continueBtn.textContent = `CONTINUE TO LEVEL ${level + 1}`;
     setState("COMPLETE");
   }
 
@@ -378,7 +383,11 @@
   }
 
   continueBtn.addEventListener("click", () => {
-    startLevel(level + 1, true);
+    if (level >= 3) {
+      startLevel(1, false);
+    } else {
+      startLevel(level + 1, true);
+    }
     setState("PLAYING");
   });
   retryBtn.addEventListener("click", () => {
