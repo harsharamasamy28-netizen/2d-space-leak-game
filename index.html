@@ -111,6 +111,35 @@
         </div>
       </div>
     </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-menu" class="overlay hidden">
+      <div class="menu-card menu-card-compact">
+        <div class="menu-badge">MISSION FAILED</div>
+        <h2 class="menu-title menu-title-sm">OXYGEN DEPLETED</h2>
+        <p class="menu-subtitle menu-subtitle-tight">
+          The cabin ran out of air. Take your time dodging the blockers and seal each breach!
+        </p>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="stat-label">LEVEL</span>
+            <span id="gameover-level" class="stat-value">1</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">SCORE</span>
+            <span id="gameover-score" class="stat-value">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">REPAIRS</span>
+            <span id="gameover-repairs" class="stat-value">0/3</span>
+          </div>
+        </div>
+        <div class="menu-actions">
+          <button id="retry-btn" class="primary-btn" type="button">RETRY LEVEL</button>
+          <button id="gameover-menu-btn" class="secondary-btn" type="button">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script src="game.js"></script>

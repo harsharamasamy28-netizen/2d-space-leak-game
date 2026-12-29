@@ -5,6 +5,12 @@
   const startMenu = document.getElementById("start-menu");
   const pauseMenu = document.getElementById("pause-menu");
   const completeMenu = document.getElementById("complete-menu");
+  const gameoverMenu = document.getElementById("gameover-menu");
+  const gameoverLevel = document.getElementById("gameover-level");
+  const gameoverScore = document.getElementById("gameover-score");
+  const gameoverRepairs = document.getElementById("gameover-repairs");
+  const retryBtn = document.getElementById("retry-btn");
+  const gameoverMenuBtn = document.getElementById("gameover-menu-btn");
   const completeTitle = document.getElementById("complete-title");
   const completeO2 = document.getElementById("complete-o2");
   const completeScore = document.getElementById("complete-score");
@@ -217,6 +223,7 @@
     startMenu.classList.toggle("hidden", state !== "MENU");
     pauseMenu.classList.toggle("hidden", state !== "PAUSED");
     completeMenu.classList.toggle("hidden", state !== "COMPLETE");
+    gameoverMenu.classList.toggle("hidden", state !== "GAMEOVER");
     hud.classList.toggle("hidden", state !== "PLAYING");
     if (state !== "PLAYING") {
       keys.clear();
@@ -258,6 +265,8 @@
     const pct = Math.max(0, Math.min(100, Math.round(oxygen)));
     const activeCount = leaks.filter((l) => l.active).length;
     o2Bar.style.width = `${pct}%`;
+    o2Bar.classList.toggle("warn", pct <= 50 && pct > 25);
+    o2Bar.classList.toggle("danger", pct <= 25);
     o2Text.textContent = `${pct}%`;
     scoreText.textContent = `${score}`;
     repairsText.textContent = `${repairsDone}/${leaks.length}`;
@@ -296,9 +305,24 @@
     startLevel(1, false);
     setState("PLAYING");
   });
+  function showGameOver() {
+    gameoverLevel.textContent = `${level}`;
+    gameoverScore.textContent = `${score}`;
+    gameoverRepairs.textContent = `${repairsDone}/${leaks.length}`;
+    setState("GAMEOVER");
+  }
+
   continueBtn.addEventListener("click", () => {
     startLevel(level + 1, true);
     setState("PLAYING");
+  });
+  retryBtn.addEventListener("click", () => {
+    startLevel(level, false);
+    setState("PLAYING");
+  });
+  gameoverMenuBtn.addEventListener("click", () => {
+    startLevel(1, false);
+    setState("MENU");
   });
 
   // Initialize preview room & leaks for the start menu background
@@ -572,14 +596,18 @@
       }
     }
 
-    // Gentle O2 drift with a safe floor (no time pressure / no fail state)
-    if (anyActive) {
-      oxygen = Math.max(20, oxygen - 0.8 * dt);
+    // Gentle oxygen countdown based on active breaches (plenty of time)
+    const activeLeaks = leaks.filter((l) => l.active).length;
+    if (activeLeaks > 0) {
+      const drainPerSec = 0.75 + activeLeaks * 0.25;
+      oxygen = Math.max(0, oxygen - drainPerSec * dt);
     }
 
     updateHud();
 
-    if (!anyActive && leaks.length > 0) {
+    if (oxygen <= 0) {
+      showGameOver();
+    } else if (!anyActive && leaks.length > 0) {
       showLevelComplete();
     }
   }
