@@ -1067,6 +1067,19 @@
         // Prompt & repair progress bar when player is nearby
         const dist = Math.hypot(player.x - x, player.y - y);
         if (state === "PLAYING" && dist <= leak.interactRadius) {
+          // Welding arc glow animation while actively repairing
+          if (keys.has("e")) {
+            const arcPulse = 0.65 + 0.35 * Math.sin(elapsed * 28);
+            const arcGrad = ctx.createRadialGradient(x, y, 2, x, y, 28 * arcPulse);
+            arcGrad.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+            arcGrad.addColorStop(0.4, "rgba(255, 210, 102, 0.7)");
+            arcGrad.addColorStop(1, "rgba(255, 140, 66, 0)");
+            ctx.fillStyle = arcGrad;
+            ctx.beginPath();
+            ctx.arc(x, y, 28 * arcPulse, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
           const barW = 116;
           const barH = 10;
           const bx = x - barW / 2;
@@ -1124,6 +1137,65 @@
     }
   }
 
+  function drawBreachIndicator() {
+    if (state !== "PLAYING") return;
+    let nearest = null;
+    let bestDist = Infinity;
+    for (const l of leaks) {
+      if (!l.active) continue;
+      const d = Math.hypot(l.x - player.x, l.y - player.y);
+      if (d < bestDist) {
+        bestDist = d;
+        nearest = l;
+      }
+    }
+    if (!nearest || bestDist < 120) return;
+
+    const ang = Math.atan2(nearest.y - player.y, nearest.x - player.x);
+    const ix = player.x + Math.cos(ang) * 42;
+    const iy = player.y + Math.sin(ang) * 42;
+    ctx.save();
+    ctx.translate(ix, iy);
+    ctx.rotate(ang);
+    ctx.fillStyle = nearest.spec.color;
+    ctx.globalAlpha = 0.65 + 0.35 * Math.sin(elapsed * 6);
+    ctx.beginPath();
+    ctx.moveTo(10, 0);
+    ctx.lineTo(-5, -6);
+    ctx.lineTo(-2, 0);
+    ctx.lineTo(-5, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawOxygenWarning() {
+    if (state !== "PLAYING" || oxygen > 35) return;
+    const pulse = 0.5 + 0.5 * Math.sin(elapsed * 7);
+    if (oxygen <= 25) {
+      const vig = ctx.createRadialGradient(
+        WORLD_W / 2, WORLD_H / 2, WORLD_H * 0.28,
+        WORLD_W / 2, WORLD_H / 2, WORLD_W * 0.62
+      );
+      vig.addColorStop(0, "rgba(255, 60, 60, 0)");
+      vig.addColorStop(1, `rgba(255, 60, 60, ${0.22 + 0.16 * pulse})`);
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    }
+
+    ctx.save();
+    ctx.font = "700 15px ui-monospace, Menlo, Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.globalAlpha = 0.65 + 0.35 * pulse;
+    ctx.fillStyle = oxygen <= 25 ? "#ff6b6b" : "#ffb84d";
+    ctx.fillText(
+      oxygen <= 25 ? "⚠ CRITICAL OXYGEN" : "⚠ LOW OXYGEN",
+      WORLD_W / 2,
+      82
+    );
+    ctx.restore();
+  }
+
   function render() {
     const cw = window.innerWidth;
     const ch = window.innerHeight;
@@ -1141,6 +1213,8 @@
     drawLeaks();
     drawParticles();
     drawPlayer();
+    drawBreachIndicator();
+    drawOxygenWarning();
 
     ctx.restore();
   }
