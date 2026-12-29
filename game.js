@@ -149,6 +149,32 @@
         { x: 830, y: 390, w: 54, h: 74, axis: "y", min: 210, max: 470, speed: 58, dir: -1 },
       ],
     },
+    3: {
+      name: "DECK C · REACTOR CORE",
+      floorColor: "#171826",
+      laneColor: "rgba(125, 92, 230, 0.14)",
+      dashColor: "rgba(165, 130, 255, 0.28)",
+      wallColor: "#242238",
+      wallStroke: "#6d609e",
+      pipeAccent: "rgba(165, 130, 255, 0.5)",
+      decal: "NSV AETHER  ·  REACTOR CORE C",
+      obstacles: [
+        { id: "reactor", x: 589, y: 280, w: 102, h: 160, label: "CORE" },
+        { id: "crate-1", x: 240, y: 185, w: 68, h: 48, label: "O2" },
+        { id: "crate-2", x: 960, y: 485, w: 72, h: 46, label: "KIT" },
+      ],
+      leaks: [
+        { x: 380, y: FLOOR.y + 4, side: "top" },
+        { x: 880, y: FLOOR.y + 4, side: "top" },
+        { x: 380, y: FLOOR.y + FLOOR.h - 4, side: "bottom" },
+        { x: 880, y: FLOOR.y + FLOOR.h - 4, side: "bottom" },
+      ],
+      movers: [
+        { x: 430, y: 230, w: 54, h: 74, axis: "y", min: 200, max: 460, speed: 78, dir: 1 },
+        { x: 790, y: 390, w: 54, h: 74, axis: "y", min: 200, max: 460, speed: 78, dir: -1 },
+        { x: 560, y: 195, w: 84, h: 46, axis: "x", min: 440, max: 820, speed: 82, dir: 1 },
+      ],
+    },
   };
 
   let level = 1;
@@ -160,7 +186,9 @@
   let movers = [];
 
   function getRoom(lvl) {
-    return lvl % 2 === 0 ? LEVEL_ROOMS[2] : LEVEL_ROOMS[1];
+    if (lvl <= 1) return LEVEL_ROOMS[1];
+    if (lvl === 2) return LEVEL_ROOMS[2];
+    return LEVEL_ROOMS[3];
   }
 
   function createLeaksForLevel(lvl) {
@@ -285,6 +313,7 @@
     completeO2.textContent = `${Math.round(oxygen)}%`;
     completeScore.textContent = `${score}`;
     completeRepairs.textContent = `${repairsDone}/${leaks.length}`;
+    continueBtn.textContent = `CONTINUE TO LEVEL ${level + 1}`;
     setState("COMPLETE");
   }
 
