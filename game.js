@@ -164,10 +164,10 @@
         { id: "crate-2", x: 960, y: 485, w: 72, h: 46, label: "KIT" },
       ],
       leaks: [
-        { x: 380, y: FLOOR.y + 4, side: "top" },
-        { x: 880, y: FLOOR.y + 4, side: "top" },
-        { x: 380, y: FLOOR.y + FLOOR.h - 4, side: "bottom" },
-        { x: 880, y: FLOOR.y + FLOOR.h - 4, side: "bottom" },
+        { x: 380, y: FLOOR.y + 4, side: "top", size: "small" },
+        { x: 880, y: FLOOR.y + 4, side: "top", size: "medium" },
+        { x: 380, y: FLOOR.y + FLOOR.h - 4, side: "bottom", size: "large" },
+        { x: 880, y: FLOOR.y + FLOOR.h - 4, side: "bottom", size: "medium" },
       ],
       movers: [
         { x: 430, y: 230, w: 54, h: 74, axis: "y", min: 200, max: 460, speed: 78, dir: 1 },
@@ -191,21 +191,54 @@
     return LEVEL_ROOMS[3];
   }
 
+  const BREACH_TYPES = {
+    small: {
+      scale: 0.72,
+      color: "#4dd4ff",
+      glowRgb: "77, 212, 255",
+      repairRate: 0.72,
+      score: 75,
+      label: "SMALL",
+    },
+    medium: {
+      scale: 1.0,
+      color: "#ffb84d",
+      glowRgb: "255, 184, 77",
+      repairRate: 0.48,
+      score: 125,
+      label: "MEDIUM",
+    },
+    large: {
+      scale: 1.32,
+      color: "#ff5c5c",
+      glowRgb: "255, 92, 92",
+      repairRate: 0.32,
+      score: 200,
+      label: "LARGE",
+    },
+  };
+
   function createLeaksForLevel(lvl) {
     const room = getRoom(lvl);
-    return room.leaks.map((cfg) => ({
-      x: cfg.x,
-      y: cfg.y,
-      side: cfg.side,
-      radius: 34,
-      interactRadius: 92,
-      active: true,
-      progress: 0,
-      repairRate: 0.5, // ~2s hold E
-      leakTimer: 0,
-      sparkTimer: 0,
-      sealedFlash: 0,
-    }));
+    return room.leaks.map((cfg) => {
+      const size = cfg.size || "medium";
+      const spec = BREACH_TYPES[size];
+      return {
+        x: cfg.x,
+        y: cfg.y,
+        side: cfg.side,
+        size,
+        spec,
+        radius: 34 * spec.scale,
+        interactRadius: 88 + 14 * spec.scale,
+        active: true,
+        progress: 0,
+        repairRate: spec.repairRate,
+        leakTimer: 0,
+        sparkTimer: 0,
+        sealedFlash: 0,
+      };
+    });
   }
 
   function createMoversForLevel(lvl) {
@@ -614,7 +647,7 @@
             leak.active = false;
             leak.sealedFlash = 1.6;
             repairsDone += 1;
-            score += 100;
+            score += leak.spec.score;
             oxygen = Math.min(100, oxygen + 8);
           }
         } else if (leak.progress > 0 && !canRepair) {
@@ -983,43 +1016,44 @@
       const dir = side === "top" ? 1 : -1;
 
       if (leak.active) {
-        // Pulsing danger zone ring on the floor
-        const pulse = 0.55 + 0.45 * Math.sin(elapsed * 5.2);
-        const grad = ctx.createRadialGradient(x, y + dir * 18, 6, x, y + dir * 18, 78);
-        grad.addColorStop(0, `rgba(255, 92, 92, ${0.28 * pulse})`);
-        grad.addColorStop(1, "rgba(255, 92, 92, 0)");
+        const sc = leak.spec.scale;
+        const pulse = 0.55 + 0.45 * Math.sin(elapsed * (leak.size === "large" ? 6.5 : 4.8));
+        const glowR = 72 * sc;
+        const grad = ctx.createRadialGradient(x, y + dir * 18, 6, x, y + dir * 18, glowR);
+        grad.addColorStop(0, `rgba(${leak.spec.glowRgb}, ${0.3 * pulse})`);
+        grad.addColorStop(1, `rgba(${leak.spec.glowRgb}, 0)`);
         ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.arc(x, y + dir * 18, 78, 0, Math.PI * 2);
+        ctx.arc(x, y + dir * 18, glowR, 0, Math.PI * 2);
         ctx.fill();
 
-        // Jagged hull breach opening into space
+        // Jagged hull breach opening into space (scaled by breach type)
         ctx.fillStyle = "#040812";
-        ctx.strokeStyle = "#ff6b6b";
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = leak.spec.color;
+        ctx.lineWidth = leak.size === "large" ? 3.2 : 2.4;
         ctx.beginPath();
-        ctx.moveTo(x - 28, y - dir * 20);
-        ctx.lineTo(x + 26, y - dir * 20);
-        ctx.lineTo(x + 32, y - dir * 4);
-        ctx.lineTo(x + 16, y + dir * 14);
-        ctx.lineTo(x - 4, y + dir * 6);
-        ctx.lineTo(x - 22, y + dir * 18);
-        ctx.lineTo(x - 32, y - dir * 2);
+        ctx.moveTo(x - 28 * sc, y - dir * 20);
+        ctx.lineTo(x + 26 * sc, y - dir * 20);
+        ctx.lineTo(x + 32 * sc, y - dir * 4);
+        ctx.lineTo(x + 16 * sc, y + dir * 14 * sc);
+        ctx.lineTo(x - 4 * sc, y + dir * 6 * sc);
+        ctx.lineTo(x - 22 * sc, y + dir * 18 * sc);
+        ctx.lineTo(x - 32 * sc, y - dir * 2);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
         // Small stars visible through the breach
         ctx.fillStyle = "rgba(220, 240, 255, 0.85)";
-        ctx.fillRect(x - 10, y - dir * 12, 2, 2);
-        ctx.fillRect(x + 12, y - dir * 6, 1.8, 1.8);
+        ctx.fillRect(x - 10 * sc, y - dir * 12, 2, 2);
+        ctx.fillRect(x + 12 * sc, y - dir * 6, 1.8, 1.8);
 
         // Subtle airflow streak lines
-        ctx.strokeStyle = "rgba(180, 232, 255, 0.38)";
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = `rgba(${leak.spec.glowRgb}, 0.42)`;
+        ctx.lineWidth = leak.size === "large" ? 2 : 1.5;
         for (let i = -1; i <= 1; i++) {
           const offset = (elapsed * 120 + i * 26) % 52;
-          const sx = x + i * 24 * (1 - offset / 70);
+          const sx = x + i * 24 * sc * (1 - offset / 70);
           const sy = y + dir * (68 - offset);
           ctx.beginPath();
           ctx.moveTo(sx, sy);
@@ -1030,18 +1064,22 @@
         // Prompt & repair progress bar when player is nearby
         const dist = Math.hypot(player.x - x, player.y - y);
         if (state === "PLAYING" && dist <= leak.interactRadius) {
-          const barW = 110;
+          const barW = 116;
           const barH = 10;
           const bx = x - barW / 2;
           const by = side === "top" ? y + 36 : y - 46;
 
-          ctx.font = "700 13px ui-monospace, Menlo, Consolas, monospace";
+          ctx.font = "700 12px ui-monospace, Menlo, Consolas, monospace";
           ctx.textAlign = "center";
-          ctx.fillStyle = "#eef5ff";
-          ctx.fillText(keys.has("e") ? "REPAIRING..." : "[E] HOLD TO REPAIR", x, by + (side === "top" ? -10 : 24));
+          ctx.fillStyle = leak.spec.color;
+          ctx.fillText(
+            keys.has("e") ? `REPAIRING ${leak.spec.label}...` : `[E] ${leak.spec.label} BREACH`,
+            x,
+            by + (side === "top" ? -10 : 24)
+          );
 
           ctx.fillStyle = "rgba(6, 12, 24, 0.88)";
-          ctx.strokeStyle = "rgba(94, 212, 255, 0.65)";
+          ctx.strokeStyle = leak.spec.color;
           ctx.lineWidth = 1.5;
           ctx.fillRect(bx, by, barW, barH);
           ctx.strokeRect(bx, by, barW, barH);
