@@ -196,7 +196,8 @@
       scale: 0.72,
       color: "#4dd4ff",
       glowRgb: "77, 212, 255",
-      repairRate: 0.72,
+      repairRate: 1 / 1.2, // ~1.2s
+      durationText: "1.2s",
       score: 75,
       label: "SMALL",
     },
@@ -204,7 +205,8 @@
       scale: 1.0,
       color: "#ffb84d",
       glowRgb: "255, 184, 77",
-      repairRate: 0.48,
+      repairRate: 1 / 2.2, // ~2.2s
+      durationText: "2.2s",
       score: 125,
       label: "MEDIUM",
     },
@@ -212,7 +214,8 @@
       scale: 1.32,
       color: "#ff5c5c",
       glowRgb: "255, 92, 92",
-      repairRate: 0.32,
+      repairRate: 1 / 3.4, // ~3.4s
+      durationText: "3.4s",
       score: 200,
       label: "LARGE",
     },
@@ -1069,11 +1072,14 @@
           const bx = x - barW / 2;
           const by = side === "top" ? y + 36 : y - 46;
 
+          const pct = Math.round(leak.progress * 100);
           ctx.font = "700 12px ui-monospace, Menlo, Consolas, monospace";
           ctx.textAlign = "center";
           ctx.fillStyle = leak.spec.color;
           ctx.fillText(
-            keys.has("e") ? `REPAIRING ${leak.spec.label}...` : `[E] ${leak.spec.label} BREACH`,
+            keys.has("e")
+              ? `REPAIRING ${leak.spec.label} · ${pct}%`
+              : `[E] ${leak.spec.label} (${leak.spec.durationText})`,
             x,
             by + (side === "top" ? -10 : 24)
           );
