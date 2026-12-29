@@ -214,6 +214,38 @@
         { x: 940, y: 350, r: 38, period: 4.8, offset: 2.5 },
       ],
     },
+    5: {
+      name: "DECK E · EMERGENCY CORE",
+      floorColor: "#1b1418",
+      laneColor: "rgba(255, 77, 94, 0.12)",
+      dashColor: "rgba(255, 92, 92, 0.34)",
+      wallColor: "#2d1d24",
+      wallStroke: "#8a4b58",
+      pipeAccent: "rgba(255, 92, 92, 0.6)",
+      decal: "NSV AETHER  ·  FINAL DECK E",
+      obstacles: [
+        { id: "reactor", x: 589, y: 280, w: 102, h: 160, label: "CORE" },
+        { id: "crate-1", x: 240, y: 190, w: 70, h: 48, label: "O2" },
+        { id: "crate-2", x: 960, y: 480, w: 70, h: 48, label: "SEAL" },
+      ],
+      leaks: [
+        { x: 340, y: FLOOR.y + 4, side: "top", size: "small" },
+        { x: 640, y: FLOOR.y + 4, side: "top", size: "large" },
+        { x: 930, y: FLOOR.y + 4, side: "top", size: "medium" },
+        { x: 420, y: FLOOR.y + FLOOR.h - 4, side: "bottom", size: "medium" },
+        { x: 860, y: FLOOR.y + FLOOR.h - 4, side: "bottom", size: "large" },
+      ],
+      movers: [
+        { x: 430, y: 230, w: 54, h: 74, axis: "y", min: 205, max: 455, speed: 78, dir: 1 },
+        { x: 790, y: 370, w: 54, h: 74, axis: "y", min: 205, max: 455, speed: 78, dir: -1 },
+      ],
+      hazards: [
+        { x: 350, y: 360, r: 38, period: 5.0, offset: 0.2 },
+        { x: 640, y: 210, r: 38, period: 4.8, offset: 1.5 },
+        { x: 910, y: 330, r: 38, period: 5.2, offset: 2.6 },
+      ],
+      hasSurges: true,
+    },
   };
 
   let level = 1;
@@ -224,12 +256,14 @@
   let activeObstacles = [];
   let movers = [];
   let hazards = [];
+  let surgeState = "idle"; // "idle" | "warn" | "active"
 
   function getRoom(lvl) {
     if (lvl <= 1) return LEVEL_ROOMS[1];
     if (lvl === 2) return LEVEL_ROOMS[2];
     if (lvl === 3) return LEVEL_ROOMS[3];
-    return LEVEL_ROOMS[4];
+    if (lvl === 4) return LEVEL_ROOMS[4];
+    return LEVEL_ROOMS[5];
   }
 
   const BREACH_TYPES = {
@@ -393,7 +427,7 @@
   }
 
   function showLevelComplete() {
-    if (level >= 4) {
+    if (level >= 5) {
       completeTitle.textContent = "MISSION COMPLETE";
       continueBtn.textContent = "PLAY AGAIN";
     } else {
@@ -431,7 +465,7 @@
   }
 
   continueBtn.addEventListener("click", () => {
-    if (level >= 4) {
+    if (level >= 5) {
       startLevel(1, false);
     } else {
       startLevel(level + 1, true);
@@ -713,6 +747,35 @@
           spawnPopup(player.x, player.y - 28, "SHOCK! -6% O₂", "#ffe066");
         }
       }
+    }
+
+    // Update Level 5 pressure surges (gentle pull toward nearest active breach)
+    const room = getRoom(level);
+    if (room.hasSurges) {
+      const cycle = elapsed % 9.0;
+      if (cycle > 5.2 && cycle <= 7.0) {
+        surgeState = "warn";
+      } else if (cycle > 7.0) {
+        surgeState = "active";
+        let nearest = null;
+        let bestD = Infinity;
+        for (const l of leaks) {
+          if (!l.active) continue;
+          const d = Math.hypot(l.x - player.x, l.y - player.y);
+          if (d < bestD) { bestD = d; nearest = l; }
+        }
+        if (nearest) {
+          const dx = nearest.x - player.x;
+          const dy = nearest.y - player.y;
+          const len = Math.hypot(dx, dy) || 1;
+          player.vx += (dx / len) * 180 * dt;
+          player.vy += (dy / len) * 180 * dt;
+        }
+      } else {
+        surgeState = "idle";
+      }
+    } else {
+      surgeState = "idle";
     }
 
     // Update all hull breaches / air leakage & repair (no time pressure)
@@ -1399,6 +1462,41 @@
     ctx.restore();
   }
 
+  function drawEmergencyOverlay() {
+    if (level < 5 || state !== "PLAYING") return;
+    // Pulsing corner emergency beacons
+    const pulse = 0.5 + 0.5 * Math.sin(elapsed * 5);
+    const corners = [
+      [FLOOR.x + 28, FLOOR.y + 28],
+      [FLOOR.x + FLOOR.w - 28, FLOOR.y + 28],
+      [FLOOR.x + 28, FLOOR.y + FLOOR.h - 28],
+      [FLOOR.x + FLOOR.w - 28, FLOOR.y + FLOOR.h - 28],
+    ];
+    for (const [cx, cy] of corners) {
+      const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, 56);
+      g.addColorStop(0, `rgba(255, 65, 80, ${0.45 * pulse})`);
+      g.addColorStop(1, "rgba(255, 65, 80, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 56, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (surgeState === "warn" || surgeState === "active") {
+      ctx.save();
+      ctx.font = "700 15px ui-monospace, Menlo, Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.globalAlpha = 0.7 + 0.3 * Math.sin(elapsed * 12);
+      ctx.fillStyle = surgeState === "active" ? "#ff5c5c" : "#ffb84d";
+      ctx.fillText(
+        surgeState === "active" ? "⚠ PRESSURE SURGE ACTIVE" : "⚠ PRESSURE SURGE INCOMING",
+        WORLD_W / 2,
+        106
+      );
+      ctx.restore();
+    }
+  }
+
   function render() {
     const cw = window.innerWidth;
     const ch = window.innerHeight;
@@ -1420,6 +1518,7 @@
     drawPopups();
     drawBreachIndicator();
     drawOxygenWarning();
+    drawEmergencyOverlay();
 
     ctx.restore();
   }
